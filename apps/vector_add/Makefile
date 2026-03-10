@@ -15,6 +15,9 @@ TESTS =
 include tests.mk
 
 TESTS_DIRS = $(TESTS)
+TOOLCHAIN ?= gcc
+RUNTIME ?= libgcc
+CORE ?= hb-rv32-dual
 
 $(addsuffix /parameters.mk,$(TESTS_DIRS)): %/parameters.mk:
 	@echo Creating $@
@@ -23,5 +26,8 @@ $(addsuffix /parameters.mk,$(TESTS_DIRS)): %/parameters.mk:
 	@echo test-name  = $* >> $@
 	@echo vector-size = $(call get-vector-size,$*) >> $@
 	@echo warm-cache = $(call get-warm-cache,$*) >> $@
+	@echo toolchain = $(TOOLCHAIN) >> $@
+	@echo runtime = $(RUNTIME) >> $@
+	@echo core = $(CORE) >> $@
 
 include $(HB_HAMMERBENCH_PATH)/mk/testbench_common.mk

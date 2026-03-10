@@ -1,8 +1,24 @@
 include parameters.mk
 include app_path.mk
 HB_HAMMERBENCH_PATH:=$(shell git rev-parse --show-toplevel)
-override BSG_MACHINE_PATH = $(REPLICANT_PATH)/machines/pod_X1Y1_ruche_X16Y8_hbm_one_pseudo_channel 
+override BSG_MACHINE_PATH = $(REPLICANT_PATH)/machines/pod_X1Y1_ruche_X4Y2_hbm_one_pseudo_channel
 include $(HB_HAMMERBENCH_PATH)/mk/environment.mk
+
+# Optional override for LLVM toolchain settings.
+HB_RISCV_TOOLCHAIN ?= $(if $(toolchain),$(toolchain),gcc)
+HB_RISCV_RUNTIME ?= $(if $(runtime),$(runtime),libgcc)
+HB_RISCV_CORE ?= $(if $(core),$(core),hb-rv32-dual)
+ifeq ($(HB_RISCV_TOOLCHAIN),llvm)
+ifneq ($(filter $(HB_RISCV_RUNTIME),libgcc compiler-rt),$(HB_RISCV_RUNTIME))
+$(error HB_RISCV_RUNTIME must be libgcc or compiler-rt)
+endif
+ifneq ($(filter $(HB_RISCV_CORE),hb-rv32 hb-rv32-dual),$(HB_RISCV_CORE))
+$(error HB_RISCV_CORE must be hb-rv32 or hb-rv32-dual)
+endif
+-include $(APP_PATH)/llvm-rv32.mk
+else ifneq ($(HB_RISCV_TOOLCHAIN),gcc)
+$(error HB_RISCV_TOOLCHAIN must be gcc or llvm)
+endif
 
 
 ###############################################################################
@@ -11,8 +27,8 @@ include $(HB_HAMMERBENCH_PATH)/mk/environment.mk
 # import parameters and APP_PATH
 
 # Tile Group Dimensions
-TILE_GROUP_DIM_X ?= 16
-TILE_GROUP_DIM_Y ?= 8
+TILE_GROUP_DIM_X ?= 4
+TILE_GROUP_DIM_Y ?= 2
 
 vpath %.c   $(APP_PATH)
 vpath %.cpp $(APP_PATH)
@@ -60,6 +76,13 @@ RISCV_TARGET_OBJECTS = kernel.rvo
 BSG_MANYCORE_KERNELS = main.riscv
 
 include $(EXAMPLES_PATH)/cuda/riscv.mk
+ifeq ($(HB_RISCV_TOOLCHAIN),llvm)
+RISCV_CLANG_CCPPFLAGS := $(filter-out --target=% -mtune=% -mcpu=% -mabi=%,$(RISCV_CLANG_CCPPFLAGS)) $(RISCV_LLVM_CLANG_CCPPFLAGS)
+ifeq ($(HB_RISCV_RUNTIME),compiler-rt)
+RISCV_LDFLAGS := $(filter-out -lgcc,$(RISCV_LDFLAGS))
+endif
+RISCV_LLVM_LLC_FLAGS := $(RISCV_LLVM_LLC_FLAGS_OVERRIDE)
+endif
 ###############################################################################
 # Execution flow
 #
